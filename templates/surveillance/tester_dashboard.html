@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Water testing{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 mb-0">My investigations</h1>
+  <a href="{% url 'watertest_new' %}" class="btn btn-outline-primary btn-sm">Routine water test</a>
+</div>
+<div class="card p-3 mb-3">
+  <div class="table-responsive">
+  <table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Alert</th><th>Village</th><th>Water source</th><th>Severity</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for inv in open %}
+      <tr>
+        <td><a href="{% url 'alert_detail' inv.alert.pk %}">#{{ inv.alert.pk }}</a></td>
+        <td>{{ inv.alert.village }}</td>
+        <td>{{ inv.alert.water_source|default:"Whole village – check all sources" }}</td>
+        <td><span class="badge text-bg-{{ inv.alert.severity_colour }}">{{ inv.alert.get_severity_display }}</span></td>
+        <td>{{ inv.get_status_display }}</td>
+        <td class="text-nowrap">
+          {% if inv.status == "pending" or inv.status == "started" %}
+          <form method="post" action="{% url 'mark_sample_collected' inv.pk %}" class="d-inline">{% csrf_token %}
+            <button class="btn btn-sm btn-outline-primary">Sample collected</button></form>
+          {% endif %}
+          <a class="btn btn-sm btn-primary" href="{% url 'watertest_new' %}?alert={{ inv.alert.pk }}">Enter result</a>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="text-muted">No open investigations assigned to you.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+<div class="card p-3">
+  <h2 class="h6">My recent tests</h2>
+  <table class="table table-sm mb-0">
+    <thead><tr><th>Date</th><th>Source</th><th>Suggested</th><th>Final (officer)</th></tr></thead>
+    <tbody>
+    {% for t in tests %}
+      <tr><td>{{ t.sample_date|date:"d M Y" }}</td><td>{{ t.water_source }}</td><td>{{ t.get_suggested_result_display }}</td><td>{{ t.get_result_display|default:"Waiting" }}</td></tr>
+    {% empty %}<tr><td colspan="4" class="text-muted">No tests yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Admin panel{% endblock %}
+{% block content %}
+<h1 class="h4 mb-3">Admin panel</h1>
+<div class="row g-3 mb-3">
+  {% for label, value in counts.items %}
+  <div class="col-6 col-md-4 col-xl-2"><div class="card p-3 stat"><div class="value">{{ value }}</div><div class="label">{{ label }}</div></div></div>
+  {% endfor %}
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card p-3 mb-3">
+      <h2 class="h6"><i class="bi bi-cpu"></i> AI status</h2>
+      <p class="mb-1">Provider: <strong>{{ ai.provider }}</strong>
+        {% if ai.ready %}<span class="badge text-bg-success">Ready</span>{% else %}<span class="badge text-bg-secondary">Using built-in rules</span>{% endif %}</p>
+      <p class="small text-muted mb-0">{{ ai.detail }} Change it with <code>AI_PROVIDER</code> in the <code>.env</code> file.</p>
+    </div>
+
+    <div class="card p-3 mb-3">
+      <h2 class="h6"><i class="bi bi-gear"></i> Manage master data</h2>
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-sm btn-outline-primary" href="/django-admin/surveillance/village/">Villages</a>
+        <a class="btn btn-sm btn-outline-primary" href="/django-admin/surveillance/watersource/">Water sources</a>
+        <a class="btn btn-sm btn-outline-primary" href="/django-admin/auth/user/">Users &amp; roles</a>
+        <a class="btn btn-sm btn-outline-primary" href="/django-admin/surveillance/symptom/">Symptoms</a>
+      </div>
+    </div>
+
+    <div class="card p-3 mb-3">
+      <h2 class="h6"><i class="bi bi-play-circle"></i> Demo tools (simulated data)</h2>
+      <p class="small text-muted">Use these during the presentation.</p>
+      <form method="post" action="{% url 'demo_outbreak' %}" class="mb-2">{% csrf_token %}
+        <button class="btn btn-warning btn-sm w-100">Simulate Madampatti outbreak (22 cases, panchayat tank MDP-W01)</button>
+      </form>
+      <form method="post" action="{% url 'run_detection' %}" class="mb-2">{% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.path }}">
+        <button class="btn btn-outline-primary btn-sm w-100">Run detection now</button>
+      </form>
+      <form method="post" action="{% url 'demo_reset' %}" onsubmit="return confirm('Delete all cases, alerts and tests and reload normal history?');">{% csrf_token %}
+        <button class="btn btn-outline-danger btn-sm w-100">Reset demo data</button>
+      </form>
+    </div>
+
+    <div class="card p-3">
+      <h2 class="h6">Users</h2>
+      <table class="table table-sm mb-0 small">
+        {% for u in users %}<tr><td>{{ u.username }}</td><td>{{ u.profile.get_role_display|default:"–" }}</td><td>{{ u.profile.village|default:"" }}</td></tr>{% endfor %}
+      </table>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card p-3">
+      <h2 class="h6"><i class="bi bi-journal-text"></i> Activity log (audit trail)</h2>
+      <div class="table-responsive" style="max-height: 640px">
+      <table class="table table-sm small mb-0">
+        <thead><tr><th>Time</th><th>Who</th><th>Action</th><th>Detail</th></tr></thead>
+        <tbody>
+        {% for h in log %}
+          <tr><td class="text-nowrap">{{ h.timestamp|date:"d M H:i" }}</td><td>{{ h.user.username|default:"System" }}</td><td>{{ h.action }}</td><td class="text-muted">{{ h.detail|truncatechars:80 }}</td></tr>
+        {% empty %}<tr><td colspan="4" class="text-muted">Nothing logged yet.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

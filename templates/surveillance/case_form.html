@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}New case report{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 mb-0">New case report – {{ village }}</h1>
+  <a href="{% url 'worker_dashboard' %}" class="btn btn-sm btn-outline-secondary">Back</a>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card p-3">
+      <h2 class="h6"><i class="bi bi-mic"></i> Speak or type the case</h2>
+      <p class="small text-muted mb-2">Press the mic and describe the patient in Tamil, English or Tanglish, e.g.
+        <em>"8 vayasu paiyan, nethu irundhu loose motion, vaanthi, thotti thanni"</em>.
+        Choose <strong>Tamil</strong> if you mostly speak Tamil, <strong>English</strong> if you mostly speak English.
+        Then press <strong>Fill form</strong>. Check the filled values before saving.</p>
+      <div class="d-flex gap-2 mb-2">
+        <select id="lang" class="form-select form-select-sm w-auto" aria-label="Speech language">
+          <option value="en-IN">English (India)</option>
+          <option value="ta-IN">தமிழ் (Tamil)</option>
+        </select>
+        <button type="button" id="mic" class="btn btn-danger btn-sm mic-btn"><i class="bi bi-mic-fill"></i> Start speaking</button>
+      </div>
+      <textarea id="transcript" class="form-control mb-2" rows="5" placeholder="Your words appear here. You can also type."></textarea>
+      <button type="button" id="fill" class="btn btn-primary"><i class="bi bi-stars"></i> Fill form</button>
+      <div id="fill-status" class="small mt-2"></div>
+      <div id="speech-warning" class="small text-danger mt-2 d-none">
+        Voice input needs Google Chrome or Microsoft Edge. You can still type the description above.
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <form method="post" class="card p-3" novalidate>{% csrf_token %}
+      {{ form.voice_transcript }}
+      {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+      <div class="row g-3">
+        <div class="col-md-5">
+          <label class="form-label" for="{{ form.patient_code.id_for_label }}">Patient code *</label>
+          {{ form.patient_code }}
+          <div class="form-text">Household no. + member, e.g. MDP-H112-2. No names or Aadhaar.</div>
+          {{ form.patient_code.errors }}
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="{{ form.age.id_for_label }}">Age *</label>{{ form.age }}{{ form.age.errors }}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="{{ form.gender.id_for_label }}">Gender *</label>{{ form.gender }}{{ form.gender.errors }}
+        </div>
+        <div class="col-12">
+          <label class="form-label">Symptoms *</label>
+          <div class="check-grid" id="symptoms-box">{{ form.symptoms }}</div>{{ form.symptoms.errors }}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="{{ form.onset_date.id_for_label }}">Symptoms started on *</label>{{ form.onset_date }}{{ form.onset_date.errors }}
+        </div>
+        <div class="col-md-8">
+          <label class="form-label" for="{{ form.primary_source.id_for_label }}">Main drinking-water source *</label>{{ form.primary_source }}{{ form.primary_source.errors }}
+        </div>
+        <div class="col-12">
+          <label class="form-label">Other water sources used in the last 7 days</label>
+          <div class="check-grid" id="sources-box">{{ form.other_sources }}</div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="{{ form.other_exposures.id_for_label }}">Other possible exposures</label>{{ form.other_exposures }}
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="{{ form.case_type.id_for_label }}">Case type</label>{{ form.case_type }}
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="{{ form.notes.id_for_label }}">Notes</label>{{ form.notes }}
+        </div>
+      </div>
+      <div class="mt-3 d-flex gap-2">
+        <button class="btn btn-primary" name="save"><i class="bi bi-check2"></i> Save</button>
+        <button class="btn btn-outline-primary" name="save_add">Save and add another</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const transcript = document.getElementById("transcript");
+  const mic = document.getElementById("mic");
+  const status = document.getElementById("fill-status");
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null, listening = false;
+
+  if (!Recognition) {
+    mic.disabled = true;
+    document.getElementById("speech-warning").classList.remove("d-none");
+  } else {
+    mic.addEventListener("click", () => {
+      if (listening) { rec.stop(); return; }
+      rec = new Recognition();
+      rec.lang = document.getElementById("lang").value;
+      rec.continuous = true;
+      rec.interimResults = true;
+      const before = transcript.value ? transcript.value.trim() + " " : "";
+      rec.onresult = (e) => {
+        let text = "";
+        for (let i = 0; i < e.results.length; i++) text += e.results[i][0].transcript;
+        transcript.value = before + text;
+      };
+      rec.onerror = (e) => { status.innerHTML = '<span class="text-danger">Microphone error: ' + e.error + "</span>"; };
+      rec.onend = () => { listening = false; mic.classList.remove("listening"); mic.innerHTML = '<i class="bi bi-mic-fill"></i> Start speaking'; };
+      rec.start();
+      listening = true;
+      mic.classList.add("listening");
+      mic.innerHTML = '<i class="bi bi-stop-fill"></i> Stop';
+    });
+  }
+
+  function mark(el) { if (!el) return; el.classList.add("ai-filled"); setTimeout(() => el.classList.remove("ai-filled"), 4000); }
+  function setValue(id, v) { const el = document.getElementById(id); if (el && v !== undefined && v !== null) { el.value = v; mark(el); } }
+  function setChecks(name, ids) {
+    document.querySelectorAll('input[name="' + name + '"]').forEach(cb => {
+      cb.checked = ids.includes(parseInt(cb.value, 10));
+      if (cb.checked) mark(cb.closest("label") || cb);
+    });
+  }
+
+  document.getElementById("fill").addEventListener("click", async () => {
+    const text = transcript.value.trim();
+    if (!text) { status.textContent = "Speak or type something first."; return; }
+    status.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Reading the description…';
+    try {
+      const resp = await fetch("{% url 'case_extract' %}", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": "{{ csrf_token }}" },
+        body: JSON.stringify({ transcript: text }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || "Request failed");
+      const f = data.fields;
+      document.getElementById("id_voice_transcript").value = text;
+      setValue("id_age", f.age);
+      setValue("id_gender", f.gender);
+      setValue("id_onset_date", f.onset_date);
+      setValue("id_primary_source", f.primary_source);
+      setValue("id_other_exposures", f.other_exposures);
+      if (f.symptoms) setChecks("symptoms", f.symptoms);
+      if (f.other_sources) setChecks("other_sources", f.other_sources);
+      const filled = Object.keys(f).filter(k => f[k] !== null && f[k] !== "" && !(Array.isArray(f[k]) && !f[k].length));
+      status.innerHTML = (data.used_ai
+        ? '<span class="badge text-bg-success">Filled by AI model</span>'
+        : '<span class="badge text-bg-secondary">Filled by built-in rules (AI model not available)</span>')
+        + " " + filled.length + " field(s) filled. Please check them and add the patient code.";
+    } catch (err) {
+      status.innerHTML = '<span class="text-danger">Could not read the description: ' + err.message + "</span>";
+    }
+  });
+})();
+</script>
+{% endblock %}

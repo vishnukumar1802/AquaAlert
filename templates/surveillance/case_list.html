@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Cases{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 mb-0">Case reports</h1>
+  <form class="d-flex gap-2" method="get">
+    {% if user_role != "worker" %}
+    <select name="village" class="form-select form-select-sm" aria-label="Village">
+      <option value="">All villages</option>
+      {% for v in villages %}<option value="{{ v.pk }}" {% if sel_village == v.pk|stringformat:"s" %}selected{% endif %}>{{ v }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <select name="status" class="form-select form-select-sm" aria-label="Status">
+      <option value="">All statuses</option>
+      {% for value, label in statuses %}<option value="{{ value }}" {% if sel_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-sm btn-outline-primary">Filter</button>
+  </form>
+</div>
+<div class="card p-3">
+  <p class="small text-muted mb-2">Showing up to 300 most recent reports. Records marked <span class="badge text-bg-light border">sample</span> are simulated demo data.</p>
+  {% include "surveillance/_case_table.html" %}
+</div>
+{% endblock %}

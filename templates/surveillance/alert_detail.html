@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}Alert #{{ alert.pk }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-1">
+      Alert #{{ alert.pk }}: {{ alert.get_alert_type_display }}
+      <span class="badge text-bg-{{ alert.severity_colour }} align-middle">{{ alert.get_severity_display }}</span>
+    </h1>
+    <div class="text-muted">
+      {{ alert.village }}{% if alert.water_source %} · <strong>{{ alert.water_source }}</strong>{% endif %}
+      · {{ alert.window_start|date:"d M" }} – {{ alert.window_end|date:"d M Y" }}
+      · <span class="badge text-bg-light border">{{ alert.get_status_display }}</span>
+    </div>
+  </div>
+  {% if user_role == "officer" %}
+  <div class="d-flex gap-2">
+    {% if alert.status == "pending_review" %}
+      <form method="post">{% csrf_token %}<button name="action" value="approve" class="btn btn-success"><i class="bi bi-check-circle"></i> Approve &amp; start investigation</button></form>
+      <form method="post" class="d-flex gap-1">{% csrf_token %}
+        <input name="reason" class="form-control form-control-sm" placeholder="Reason to dismiss" aria-label="Reason to dismiss">
+        <button name="action" value="dismiss" class="btn btn-outline-secondary btn-sm">Dismiss</button>
+      </form>
+    {% elif alert.status == "approved" %}
+      <form method="post">{% csrf_token %}<button name="action" value="close" class="btn btn-outline-success"><i class="bi bi-flag"></i> Close alert</button></form>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg"><div class="card p-3 stat"><div class="value">{{ alert.case_count }}</div><div class="label">Cases in window</div></div></div>
+  <div class="col-6 col-lg"><div class="card p-3 stat"><div class="value">{{ alert.baseline_mean|floatformat:1 }}</div><div class="label">Usual cases per week (village)</div></div></div>
+  <div class="col-6 col-lg"><div class="card p-3 stat"><div class="value">{{ alert.z_score|floatformat:1 }}</div><div class="label">Z-score (std. deviations above usual)</div></div></div>
+  {% if alert.water_source %}
+  <div class="col-6 col-lg"><div class="card p-3 stat"><div class="value">{% widthratio alert.source_share 1 100 %}%</div><div class="label">Village cases using this source</div></div></div>
+  <div class="col-6 col-lg"><div class="card p-3 stat"><div class="value">{% widthratio alert.attack_rate 1 100 %}</div><div class="label">Cases per 100 households served</div></div></div>
+  {% endif %}
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card p-3 mb-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h6 mb-0"><i class="bi bi-stars"></i> Alert summary
+          {% if alert.ai_generated %}<span class="badge text-bg-success">AI model</span>{% else %}<span class="badge text-bg-secondary">Built-in rules</span>{% endif %}
+        </h2>
+        {% if user_role == "officer" %}
+        <form method="post">{% csrf_token %}<button name="action" value="regenerate" class="btn btn-sm btn-outline-primary">Regenerate</button></form>
+        {% endif %}
+      </div>
+      <div class="pre-wrap">{{ alert.ai_summary }}</div>
+    </div>
+
+    <div class="card p-3 mb-3">
+      <h2 class="h6">Investigation</h2>
+      {% if investigation %}
+        <div class="steps mb-3">
+          {% for value, label in steps %}
+            <div class="step {% if forloop.counter < investigation.step_number %}done{% elif forloop.counter == investigation.step_number %}current{% endif %}">{{ label }}</div>
+          {% endfor %}
+        </div>
+        <p class="small mb-2">Assigned water testing officer:
+          <strong>{{ investigation.assigned_tester.get_full_name|default:investigation.assigned_tester.username|default:"not assigned" }}</strong></p>
+        {% if investigation.action_taken %}<p class="small pre-wrap">Action taken: {{ investigation.action_taken }}</p>{% endif %}
+        {% if user_role == "officer" and alert.status == "approved" %}
+        <form method="post" class="row g-2">{% csrf_token %}
+          <div class="col-md-6"><label class="form-label small" for="{{ inv_form.assigned_tester.id_for_label }}">Water testing officer</label>{{ inv_form.assigned_tester }}</div>
+          <div class="col-md-6"><label class="form-label small" for="{{ inv_form.status.id_for_label }}">Status</label>{{ inv_form.status }}</div>
+          <div class="col-12"><label class="form-label small" for="{{ inv_form.action_taken.id_for_label }}">Action taken</label>{{ inv_form.action_taken }}</div>
+          <div class="col-12"><button name="action" value="investigation" class="btn btn-sm btn-primary">Update investigation</button></div>
+        </form>
+        {% endif %}
+      {% else %}
+        <p class="text-muted small mb-0">Starts when the Health Officer approves the alert. A water testing officer is then assigned automatically.</p>
+      {% endif %}
+    </div>
+
+    <div class="card p-3 mb-3">
+      <h2 class="h6">Cases in this alert ({{ cases|length }})</h2>
+      <div class="table-responsive" style="max-height: 360px">
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Patient</th><th>Age/Sex</th><th>Symptoms</th><th>Onset</th><th>Main source</th><th>Other sources / exposures</th></tr></thead>
+        <tbody>
+        {% for c in cases %}
+          <tr>
+            <td>{{ c.patient_code }}{% if c.is_demo %} <span class="badge text-bg-light border">sample</span>{% endif %}</td>
+            <td>{{ c.age }}/{{ c.gender }}</td><td class="small">{{ c.symptom_list }}</td><td>{{ c.onset_date|date:"d M" }}</td>
+            <td>{{ c.primary_source.code }}</td>
+            <td class="small">{% for s in c.other_sources.all %}{{ s.code }} {% endfor %}{{ c.other_exposures }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    {% if alert.water_source %}
+    <div class="card p-3 mb-3">
+      <h2 class="h6">Water source: {{ alert.water_source.code }}</h2>
+      <p class="small mb-2">{{ alert.water_source.name }} · {{ alert.water_source.get_source_type_display }} · {{ alert.water_source.households_served }} households</p>
+      <p class="mb-2">Association status: <strong>{{ alert.water_source.get_association_status_display }}</strong></p>
+      {% if user_role == "officer" %}
+      <form method="post" class="d-flex gap-2">{% csrf_token %}
+        {{ assoc_form.association_status }}
+        <button name="action" value="association" class="btn btn-sm btn-outline-primary text-nowrap">Set status</button>
+      </form>
+      <div class="form-text">Only mark "supported" after a lab test and investigation.</div>
+      {% endif %}
+
+      <h3 class="h6 mt-3">Water tests</h3>
+      {% for t in tests %}
+        <div class="border rounded p-2 mb-2 small">
+          <div class="d-flex justify-content-between">
+            <span>{{ t.sample_date|date:"d M Y" }} · by {{ t.tested_by.get_full_name|default:t.tested_by.username|default:"–" }}</span>
+            <span>
+              Suggested: <strong>{{ t.get_suggested_result_display|default:"–" }}</strong>
+              {% if t.result %}· Final: <span class="badge text-bg-{% if t.result == 'unsafe' %}danger{% elif t.result == 'safe' %}success{% else %}warning{% endif %}">{{ t.get_result_display }}</span>{% endif %}
+            </span>
+          </div>
+          <div class="text-muted">pH {{ t.ph|default:"–" }} · Turbidity {{ t.turbidity|default:"–" }} NTU · TDS {{ t.tds|default:"–" }} · Chlorine {{ t.residual_chlorine|default:"–" }} · Coliform {{ t.total_coliform|default:"–" }} · E. coli {{ t.e_coli|default:"–" }}</div>
+          {% if t.findings %}<div class="text-danger pre-wrap">{{ t.findings }}</div>{% endif %}
+          {% if user_role == "officer" and not t.result %}
+          <form method="post" class="mt-1 d-flex gap-1">{% csrf_token %}
+            <input type="hidden" name="test_id" value="{{ t.pk }}">
+            <input type="hidden" name="action" value="confirm_test">
+            <button name="result" value="safe" class="btn btn-sm btn-outline-success">Confirm Safe</button>
+            <button name="result" value="attention" class="btn btn-sm btn-outline-warning">Needs attention</button>
+            <button name="result" value="unsafe" class="btn btn-sm btn-outline-danger">Confirm Unsafe</button>
+          </form>
+          {% endif %}
+        </div>
+      {% empty %}
+        <p class="text-muted small">No tests yet.</p>
+      {% endfor %}
+      {% if user_role == "tester" %}<a class="btn btn-sm btn-primary" href="{% url 'watertest_new' %}?alert={{ alert.pk }}">Enter test result</a>{% endif %}
+    </div>
+    {% endif %}
+
+    <div class="card p-3 mb-3">
+      <h2 class="h6"><i class="bi bi-megaphone"></i> Public advisory {% if alert.advisory_approved %}<span class="badge text-bg-success">Approved</span>{% else %}<span class="badge text-bg-warning">Draft – needs approval</span>{% endif %}</h2>
+      {% if user_role == "officer" %}
+      <form method="post">{% csrf_token %}
+        <label class="form-label small" for="{{ adv_form.advisory_en.id_for_label }}">English</label>{{ adv_form.advisory_en }}
+        <label class="form-label small mt-2" for="{{ adv_form.advisory_ta.id_for_label }}">Tamil</label>{{ adv_form.advisory_ta }}
+        <button name="action" value="advisory" class="btn btn-sm btn-primary mt-2">{% if alert.advisory_approved %}Save changes{% else %}Approve advisory{% endif %}</button>
+      </form>
+      <div class="form-text">After approval the advisory is shown on the village health worker's dashboard to share with residents.</div>
+      {% else %}
+        <p class="small pre-wrap">{{ alert.advisory_en }}</p><p class="small pre-wrap">{{ alert.advisory_ta }}</p>
+      {% endif %}
+    </div>
+
+    <div class="card p-3">
+      <h2 class="h6">History</h2>
+      <ul class="list-unstyled small mb-0">
+        {% for h in history %}<li class="mb-1"><span class="text-muted">{{ h.timestamp|date:"d M H:i" }}</span> {{ h.user.username|default:"System" }} – {{ h.action }}{% if h.detail %}: {{ h.detail|truncatechars:90 }}{% endif %}</li>
+        {% empty %}<li class="text-muted">No history.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

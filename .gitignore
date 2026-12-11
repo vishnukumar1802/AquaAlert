@@ -1,0 +1,24 @@
+# virtual environment
+venv/
+.venv/
+
+# secrets and local settings
+.env
+
+# local database (rebuilt by: python manage.py migrate && python manage.py seed_demo)
+db.sqlite3
+db.sqlite3-journal
+
+# python cache
+__pycache__/
+*.py[cod]
+
+# uploads / collected static
+media/
+staticfiles/
+
+# editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

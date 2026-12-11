@@ -1,0 +1,101 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}AquaAlert{% endblock %} · AquaAlert</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='%230e7c99' d='M8 1s5 5.5 5 9a5 5 0 0 1-10 0c0-3.5 5-9 5-9z'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{% static 'css/aquaalert.css' %}" rel="stylesheet">
+  {% block head %}{% endblock %}
+</head>
+<body class="{% if user.is_authenticated %}aa-app{% else %}aa-guest{% endif %}">
+{% if user.is_authenticated %}{% with n=request.resolver_match.url_name %}
+<aside class="aa-sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="aaSidebar" aria-label="Main menu">
+  <div class="aa-brand">
+    <a href="{% url 'home' %}"><span class="aa-logo"><i class="bi bi-droplet-half"></i></span> AquaAlert</a>
+    <button type="button" class="btn-close btn-close-white d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#aaSidebar" aria-label="Close menu"></button>
+  </div>
+  <div class="aa-menu-label">Menu</div>
+  <nav class="aa-menu">
+    {% if user_role == "worker" %}
+      <a class="{% if n == 'worker_dashboard' %}active{% endif %}" href="{% url 'worker_dashboard' %}"><i class="bi bi-grid-1x2"></i> Dashboard</a>
+      <a class="{% if n == 'case_new' %}active{% endif %}" href="{% url 'case_new' %}"><i class="bi bi-plus-circle"></i> New case</a>
+      <a class="{% if n == 'case_list' %}active{% endif %}" href="{% url 'case_list' %}"><i class="bi bi-people"></i> Village cases</a>
+    {% elif user_role == "officer" %}
+      <a class="{% if n == 'officer_dashboard' %}active{% endif %}" href="{% url 'officer_dashboard' %}"><i class="bi bi-grid-1x2"></i> Dashboard</a>
+      <a class="{% if n == 'alert_list' or n == 'alert_detail' %}active{% endif %}" href="{% url 'alert_list' %}"><i class="bi bi-bell"></i> Alerts</a>
+      <a class="{% if n == 'review_queue' or n == 'case_review' %}active{% endif %}" href="{% url 'review_queue' %}"><i class="bi bi-clipboard-check"></i> Review queue</a>
+      <a class="{% if n == 'case_list' %}active{% endif %}" href="{% url 'case_list' %}"><i class="bi bi-people"></i> All cases</a>
+    {% elif user_role == "tester" %}
+      <a class="{% if n == 'tester_dashboard' %}active{% endif %}" href="{% url 'tester_dashboard' %}"><i class="bi bi-search"></i> My investigations</a>
+      <a class="{% if n == 'watertest_new' %}active{% endif %}" href="{% url 'watertest_new' %}"><i class="bi bi-moisture"></i> New water test</a>
+    {% elif user_role == "admin" %}
+      <a class="{% if n == 'admin_dashboard' %}active{% endif %}" href="{% url 'admin_dashboard' %}"><i class="bi bi-speedometer2"></i> Admin panel</a>
+      <a class="{% if n == 'officer_dashboard' %}active{% endif %}" href="{% url 'officer_dashboard' %}"><i class="bi bi-graph-up"></i> Surveillance view</a>
+      <a class="{% if n == 'alert_list' or n == 'alert_detail' %}active{% endif %}" href="{% url 'alert_list' %}"><i class="bi bi-bell"></i> Alerts</a>
+      <a href="/django-admin/"><i class="bi bi-database-gear"></i> Manage data</a>
+    {% endif %}
+  </nav>
+  <div class="aa-side-note">
+    <i class="bi bi-shield-check"></i>
+    Alerts show <em>possible</em> associations for investigation, not confirmed causes.
+  </div>
+</aside>
+{% endwith %}
+
+<div class="aa-main">
+  <header class="aa-topbar">
+    <button class="btn aa-icon-btn d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#aaSidebar" aria-controls="aaSidebar" aria-label="Open menu"><i class="bi bi-list"></i></button>
+    <div class="aa-topbar-title">Community-Based Disease Monitoring and Alert System</div>
+    <div class="aa-user">
+      <span class="aa-avatar">{{ user.username|slice:":1"|upper }}</span>
+      <span class="aa-user-text">
+        <span class="aa-user-name">{{ user.get_full_name|default:user.username }}</span>
+        <span class="aa-user-role">{{ user.profile.get_role_display|default:"Admin" }}</span>
+      </span>
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+        <button class="btn btn-sm aa-logout"><i class="bi bi-box-arrow-right"></i> Log out</button>
+      </form>
+    </div>
+  </header>
+{% endif %}
+
+  <main class="{% if user.is_authenticated %}aa-content{% else %}aa-guest-content{% endif %}">
+    {% for message in messages %}
+      <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
+        {{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+
+{% if user.is_authenticated %}
+  <footer class="aa-footer">
+    AquaAlert – Community-Based Disease Monitoring and Alert System · College project MVP
+  </footer>
+</div>
+{% endif %}
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// Send each form only once. A double click or Enter + click would otherwise post twice,
+// and the second post fails Django's security (CSRF) check after a login.
+document.addEventListener("submit", (e) => {
+  const form = e.target;
+  if (form.method.toLowerCase() !== "post" || e.defaultPrevented) return;
+  if (form.dataset.sending) { e.preventDefault(); return; }
+  form.dataset.sending = "1";
+  form.querySelectorAll("button").forEach(b => b.classList.add("disabled"));
+});
+// Re-enable forms when the page is shown again with the Back button.
+window.addEventListener("pageshow", () => document.querySelectorAll("form[data-sending]").forEach(f => {
+  delete f.dataset.sending; f.querySelectorAll("button").forEach(b => b.classList.remove("disabled"));
+}));
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

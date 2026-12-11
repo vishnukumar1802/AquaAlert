@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Water test{% endblock %}
+{% block content %}
+<h1 class="h4">Enter water test result{% if alert %} for alert #{{ alert.pk }}{% endif %}</h1>
+<div class="row g-4">
+  <div class="col-lg-7">
+    <form method="post" class="card p-3" novalidate>{% csrf_token %}
+      <div class="row g-3">
+        {% for field in form %}
+          <div class="{% if field.name == 'remarks' or field.name == 'water_source' %}col-12{% else %}col-md-4{% endif %}">
+            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}{{ field.errors }}
+          </div>
+        {% endfor %}
+      </div>
+      <button class="btn btn-primary mt-3">Save result</button>
+    </form>
+  </div>
+  <div class="col-lg-5">
+    <div class="card p-3 small">
+      <h2 class="h6">How the result is suggested (IS 10500:2012)</h2>
+      <table class="table table-sm mb-2">
+        <tr><th>Parameter</th><th>Limit</th></tr>
+        <tr><td>pH</td><td>6.5 – 8.5</td></tr>
+        <tr><td>Turbidity</td><td>1 NTU acceptable, 5 NTU max</td></tr>
+        <tr><td>TDS</td><td>500 mg/L acceptable, 2000 max</td></tr>
+        <tr><td>Free residual chlorine</td><td>at least 0.2 mg/L</td></tr>
+        <tr><td>Nitrate</td><td>45 mg/L max</td></tr>
+        <tr><td>Total coliform, E. coli</td><td>Must not be detected in 100 mL</td></tr>
+      </table>
+      Leave a value empty if it was not measured. The system suggests Safe / Needs attention / Unsafe;
+      the Health Officer confirms the final result.
+    </div>
+  </div>
+</div>
+{% endblock %}

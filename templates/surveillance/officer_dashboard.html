@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Surveillance dashboard{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h4 mb-0">District surveillance dashboard</h1>
+    <div class="text-muted small">Current window: {{ window.0|date:"d M" }} – {{ window.1|date:"d M Y" }}</div>
+  </div>
+  <form method="post" action="{% url 'run_detection' %}">{% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.path }}">
+    <button class="btn btn-outline-primary btn-sm"><i class="bi bi-arrow-repeat"></i> Run detection now</button>
+  </form>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3"><div class="card p-3 stat"><div class="value">{{ week_count }}</div><div class="label">Cases in the last 7 days</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 stat"><div class="value text-danger">{{ open_alerts|length }}</div><div class="label">Open alerts</div></div></div>
+  <div class="col-6 col-lg-3"><a href="{% url 'review_queue' %}" class="text-decoration-none"><div class="card p-3 stat"><div class="value text-warning">{{ pending_review }}</div><div class="label">Reports flagged for review</div></div></a></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 stat"><div class="value">{{ unsafe_sources }}</div><div class="label">Sources under investigation / linked</div></div></div>
+</div>
+
+<div class="card p-3 mb-3">
+  <h2 class="h6">Open alerts</h2>
+  <div class="table-responsive">
+  <table class="table table-sm table-hover mb-0">
+    <thead><tr><th>#</th><th>Type</th><th>Village / source</th><th>Cases</th><th>Severity</th><th>Status</th><th>Raised</th><th></th></tr></thead>
+    <tbody>
+    {% for a in open_alerts %}
+      <tr>
+        <td>{{ a.pk }}</td>
+        <td>{{ a.get_alert_type_display }}</td>
+        <td>{{ a.village }}{% if a.water_source %} · <strong>{{ a.water_source.code }}</strong>{% endif %}</td>
+        <td>{{ a.case_count }}</td>
+        <td><span class="badge text-bg-{{ a.severity_colour }}">{{ a.get_severity_display }}</span></td>
+        <td>{{ a.get_status_display }}</td>
+        <td class="small">{{ a.created_at|date:"d M H:i" }}</td>
+        <td><a class="btn btn-sm btn-primary" href="{% url 'alert_detail' a.pk %}">Open</a></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="8" class="text-muted">No open alerts. All villages are at their usual level.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-7"><div class="card p-3 h-100"><h2 class="h6">Weekly cases by village (last 8 weeks)</h2><canvas id="trend" height="130"></canvas></div></div>
+  <div class="col-lg-5"><div class="card p-3 h-100"><h2 class="h6">Cases by water source (last 7 days)</h2><canvas id="bySource" height="180"></canvas></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card p-3 h-100">
+      <h2 class="h6">Water-source risk table</h2>
+      <div class="table-responsive">
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Source</th><th>Village</th><th>Cases (7d)</th><th>Share</th><th>Per 100 households</th><th>Status</th><th>Latest test</th></tr></thead>
+        <tbody>
+        {% for r in sources %}
+          <tr {% if r.open_alert %}class="table-danger"{% endif %}>
+            <td><strong>{{ r.src.code }}</strong><div class="small text-muted">{{ r.src.name }}</div></td>
+            <td>{{ r.src.village }}</td>
+            <td>{{ r.cases }}</td>
+            <td>{{ r.share }}%</td>
+            <td>{{ r.attack }}</td>
+            <td class="small">{{ r.src.get_association_status_display }}</td>
+            <td class="small">{% if r.latest %}{{ r.latest.get_result_display|default:r.latest.get_suggested_result_display }} ({{ r.latest.sample_date|date:"d M" }}){% else %}–{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5"><div class="card p-3 h-100"><h2 class="h6">Water sources map</h2><div id="map"></div>
+    <div class="small text-muted mt-2">Circle size = cases in the last 7 days. Red = under investigation / linked, orange = possible association.</div></div></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+Chart.defaults.font.family = "Inter, system-ui, sans-serif"; Chart.defaults.color = "#5b7079";
+const palette = ["#0e7c99", "#f59e0b", "#7c5cd6", "#22a35a", "#e5484d"];
+const datasets = {{ trend_datasets|safe }}.map((d, i) => ({ ...d, borderColor: palette[i % 5], backgroundColor: palette[i % 5], tension: .35, borderWidth: 2.5, pointRadius: 3 }));
+new Chart(document.getElementById("trend"), {
+  type: "line", data: { labels: {{ trend_labels|safe }}, datasets },
+  options: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+});
+new Chart(document.getElementById("bySource"), {
+  type: "bar",
+  data: { labels: {{ source_labels|safe }}, datasets: [{ label: "Cases", data: {{ source_values|safe }}, backgroundColor: "#38bdd8", borderRadius: 6 }] },
+  options: { indexAxis: "y", plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } } } }
+});
+
+const points = {{ map_points|safe }};
+if (points.length && window.L) {
+  const map = L.map("map");
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap contributors" }).addTo(map);
+  const colour = { possible: "#f59e0b", under_investigation: "#e5484d", supported: "#e5484d" };
+  const bounds = [];
+  points.forEach(p => {
+    L.circleMarker([p.lat, p.lng], { radius: 6 + Math.min(p.cases, 25), color: colour[p.risk] || "#0e7c99", fillOpacity: .45 })
+      .addTo(map).bindPopup(`<strong>${p.code}</strong> ${p.name}<br>${p.village}<br>${p.cases} case(s) in 7 days<br>${p.status}`);
+    bounds.push([p.lat, p.lng]);
+  });
+  map.fitBounds(bounds, { padding: [30, 30] });
+}
+</script>
+{% endblock %}

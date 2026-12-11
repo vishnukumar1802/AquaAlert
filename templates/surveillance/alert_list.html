@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Alerts{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 mb-0">Alerts</h1>
+  <form method="get" class="d-flex gap-2">
+    <select name="status" class="form-select form-select-sm" aria-label="Status">
+      <option value="">All statuses</option>
+      {% for value, label in statuses %}<option value="{{ value }}" {% if sel_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-sm btn-outline-primary">Filter</button>
+  </form>
+</div>
+<div class="card p-3">
+<div class="table-responsive">
+<table class="table table-sm table-hover mb-0">
+  <thead><tr><th>#</th><th>Type</th><th>Village / source</th><th>Period</th><th>Cases</th><th>Severity</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  {% for a in alerts %}
+    <tr>
+      <td>{{ a.pk }}</td><td>{{ a.get_alert_type_display }}</td>
+      <td>{{ a.village }}{% if a.water_source %} · {{ a.water_source.code }}{% endif %}</td>
+      <td class="small">{{ a.window_start|date:"d M" }} – {{ a.window_end|date:"d M" }}</td>
+      <td>{{ a.case_count }}</td>
+      <td><span class="badge text-bg-{{ a.severity_colour }}">{{ a.get_severity_display }}</span></td>
+      <td>{{ a.get_status_display }}</td>
+      <td><a class="btn btn-sm btn-outline-primary" href="{% url 'alert_detail' a.pk %}">Open</a></td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="8" class="text-muted">No alerts.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+</div>
+{% endblock %}

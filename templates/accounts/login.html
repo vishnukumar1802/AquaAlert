@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+<div class="aa-login">
+  <section class="aa-login-hero d-flex">
+    <div class="aa-brand-lg"><span class="aa-logo"><i class="bi bi-droplet-half"></i></span> AquaAlert</div>
+    <div class="position-relative" style="z-index:1">
+      <h1 class="mb-3">Spot water-borne outbreaks early, together.</h1>
+      <p class="lead mb-4">Community-Based Disease Monitoring and Alert System for villages, health officers and water testing teams.</p>
+      <div class="aa-feature"><i class="bi bi-mic"></i><div><strong>Voice case reporting</strong><span>Health workers speak in Tamil or English and AI fills the form.</span></div></div>
+      <div class="aa-feature"><i class="bi bi-activity"></i><div><strong>Automatic outbreak detection</strong><span>Unusual case spikes and water-source clusters raise alerts.</span></div></div>
+      <div class="aa-feature"><i class="bi bi-moisture"></i><div><strong>Water quality checks</strong><span>Test results are compared with IS 10500 drinking-water limits.</span></div></div>
+    </div>
+    <div class="small position-relative" style="z-index:1;color:#9fd0dc">College project MVP · Alerts show possible associations, not confirmed causes.</div>
+  </section>
+
+  <section class="aa-login-panel">
+    <div class="login-wrap">
+      <div class="text-center mb-4 d-lg-none">
+        <span class="aa-logo mx-auto mb-2" style="width:48px;height:48px;font-size:1.5rem"><i class="bi bi-droplet-half"></i></span>
+        <h1 class="h3 mb-0">AquaAlert</h1>
+      </div>
+      <div class="card">
+        <h2 class="h4 mb-1">Welcome back</h2>
+        <p class="text-muted mb-4">Log in to continue to your dashboard.</p>
+        {% if form.errors %}<div class="alert alert-danger py-2">Wrong username or password.</div>{% endif %}
+        <form method="post">{% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label" for="id_username">Username</label>
+            <div class="input-group">
+              <span class="input-group-text bg-white"><i class="bi bi-person text-muted"></i></span>
+              <input class="form-control" id="id_username" name="username" autofocus required>
+            </div>
+          </div>
+          <div class="mb-4">
+            <label class="form-label" for="id_password">Password</label>
+            <div class="input-group">
+              <span class="input-group-text bg-white"><i class="bi bi-lock text-muted"></i></span>
+              <input class="form-control" type="password" id="id_password" name="password" required>
+            </div>
+          </div>
+          <input type="hidden" name="next" value="{{ next }}">
+          <button class="btn btn-primary w-100 py-2">Log in <i class="bi bi-arrow-right"></i></button>
+        </form>
+      </div>
+      <div class="card mt-3 p-3 small">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <strong><i class="bi bi-people text-primary"></i> Demo logins</strong>
+          <span class="text-muted">password <code>demo1234</code></span>
+        </div>
+        <table class="table table-sm mb-0 aa-demo-users">
+          <tr><td><code>admin</code></td><td>Admin</td></tr>
+          <tr><td><code>worker1</code></td><td>Health Worker – Madampatti</td></tr>
+          <tr><td><code>officer1</code></td><td>Health Officer</td></tr>
+          <tr><td><code>tester1</code></td><td>Water Testing Officer</td></tr>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
